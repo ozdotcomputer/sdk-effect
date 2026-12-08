@@ -38,13 +38,13 @@
     "typecheck": "tsc -p tsconfig.test.json"
   },
   "peerDependencies": {
-    "effect": "4.1.5"
+    "effect": "4.2.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.15",
-    "@effect/tsgo": "0.74.0",
-    "@types/node": "26.6.5",
-    "effect": "4.1.5",
+    "@biomejs/biome": "2.6.10",
+    "@effect/tsgo": "0.76.0",
+    "@types/node": "26.6.11",
+    "effect": "4.2.0",
     "typescript": "7.0.2"
   },
   "packageManager": "pnpm@11.21.0",
