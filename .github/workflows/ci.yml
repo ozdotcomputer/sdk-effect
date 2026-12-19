@@ -35,6 +35,7 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-      # Packs exactly what a release would publish. No registry auth needed.
-      - name: npm publish dry run
-        run: npm publish --dry-run --ignore-scripts --provenance=false
+      # Packs exactly what a release would publish. npm publish --dry-run
+      # asks the registry and fails once the current version is published.
+      - name: npm pack dry run
+        run: npm pack --dry-run --ignore-scripts
