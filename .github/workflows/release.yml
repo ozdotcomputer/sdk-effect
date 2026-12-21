@@ -1,6 +1,10 @@
 # Publishes to npm with trusted publishing (OIDC) and provenance. Nothing else
 # publishes this package. Triggered by a GitHub release whose tag is
-# `v<package.json version>`, or by hand as a dry run.
+# `v<package.json version>`, or by hand as a dry run. Then attaches the spec and
+# fixtures to the release and opens a PR in each client (clients.yml).
+#
+# A prerelease skips npm: it only attaches the assets and opens draft client
+# PRs, to test that path without publishing.
 name: Release
 
 on:
@@ -25,6 +29,7 @@ jobs:
     name: publish
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
     # Required reviewers and the npm trusted publisher both pin this name.
     environment: npm
     permissions:
@@ -82,7 +87,10 @@ jobs:
   assets:
     name: assets
     needs: publish
-    if: github.event_name == 'release'
+    if: >-
+      !cancelled() && github.event_name == 'release' &&
+      (needs.publish.result == 'success' ||
+      (needs.publish.result == 'skipped' && github.event.release.prerelease))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -98,3 +106,14 @@ jobs:
         run: |
           tar -czf contract.tar.gz openapi/v1.json fixtures
           gh release upload "${TAG}" openapi/v1.json contract.tar.gz --clobber
+
+  clients:
+    name: clients
+    needs: assets
+    uses: ./.github/workflows/clients.yml
+    permissions:
+      contents: read
+    with:
+      tag: ${{ github.event.release.tag_name }}
+    secrets:
+      CLIENTS_APP_PRIVATE_KEY: ${{ secrets.CLIENTS_APP_PRIVATE_KEY }}

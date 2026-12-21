@@ -1,0 +1,172 @@
+# Opens a PR in each client (sdk-ts, sdk-go, docs) that copies the spec and
+# fixtures from an sdk-effect release. The client's own CI then runs its
+# fixture tests against the copy. Each client merges and releases on its own
+# schedule. Release runs this after attaching the assets; run it by hand to
+# redo one release.
+#
+# Cross-repo PRs need the sdk-effect clients GitHub App: its client id in the
+# CLIENTS_APP_CLIENT_ID variable and its private key in the
+# CLIENTS_APP_PRIVATE_KEY secret of this repo.
+name: Clients
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+    secrets:
+      CLIENTS_APP_PRIVATE_KEY:
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag whose assets the clients copy, like v1.0.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clients-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  pr:
+    name: pr (${{ matrix.repo }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: [sdk-ts, sdk-go, docs]
+    env:
+      TAG: ${{ inputs.tag }}
+      CONTRACT: ${{ github.workspace }}/contract
+      BRANCH: sdk-effect/${{ inputs.tag }}
+    steps:
+      - name: Download the release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "${TAG}" -R "${GITHUB_REPOSITORY}" \
+            --json isPrerelease,url --jq '"PRERELEASE=\(.isPrerelease)\nRELEASE_URL=\(.url)"' >> "${GITHUB_ENV}"
+          mkdir -p "${CONTRACT}" assets
+          gh release download "${TAG}" -R "${GITHUB_REPOSITORY}" -D assets -p v1.json -p contract.tar.gz
+          tar -xzf assets/contract.tar.gz -C "${CONTRACT}"
+          # Both assets come from one checkout; refuse a release where they differ.
+          cmp assets/v1.json "${CONTRACT}/openapi/v1.json"
+          ls "${CONTRACT}/fixtures"/*.json > /dev/null
+
+      - uses: actions/create-github-app-token@v3
+        id: app
+        with:
+          client-id: ${{ vars.CLIENTS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CLIENTS_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ matrix.repo }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/${{ matrix.repo }}
+          token: ${{ steps.app.outputs.token }}
+          path: client
+
+      - uses: pnpm/action-setup@v4
+        if: matrix.repo == 'sdk-ts'
+        with:
+          version: 11.21.0
+
+      - uses: actions/setup-node@v7
+        if: matrix.repo == 'sdk-ts'
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: client/pnpm-lock.yaml
+
+      # sdk-ts: its own vendor script, then the types generated from the spec.
+      - name: Copy into sdk-ts
+        if: matrix.repo == 'sdk-ts'
+        working-directory: client
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm vendor "${CONTRACT}"
+          pnpm generate
+
+      # sdk-go: spec, fixtures, and testdata/contract/SOURCE naming the release.
+      - name: Copy into sdk-go
+        if: matrix.repo == 'sdk-go'
+        working-directory: client
+        run: |
+          cp "${CONTRACT}/openapi/v1.json" openapi/v1.json
+          # A fixture the release dropped must not linger and keep passing tests.
+          find testdata/contract -maxdepth 1 -name '*.json' -delete
+          cp "${CONTRACT}"/fixtures/*.json testdata/contract/
+          {
+            echo "Copied from the ${GITHUB_REPOSITORY} ${TAG} release assets"
+            echo "(${RELEASE_URL}):"
+            echo
+            echo "  v1.json                                  -> openapi/v1.json"
+            echo "  contract.tar.gz: fixtures/*.json         -> testdata/contract/"
+            echo
+            echo "SHA-256 of each copy, to compare with the source:"
+            echo
+            sha256sum openapi/v1.json testdata/contract/*.json | sed 's/^/  /'
+            echo
+            echo "The fixtures are runtime bodies encoded through the HttpApi contract. Do not"
+            echo "edit them here. Copy them again from the sdk-effect release this client"
+            echo "targets."
+          } > testdata/contract/SOURCE
+
+      # docs: the spec rendered under /api/. Its build fails on a spec it
+      # cannot render.
+      - name: Copy into docs
+        if: matrix.repo == 'docs'
+        working-directory: client
+        run: cp "${CONTRACT}/openapi/v1.json" openapi/device.json
+
+      - name: Open or update the PR
+        working-directory: client
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          REPO: ${{ github.repository_owner }}/${{ matrix.repo }}
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "::notice::${REPO} already has the ${TAG} spec and fixtures"
+            exit 0
+          fi
+          bot="${APP_SLUG}[bot]"
+          bot_id="$(gh api "/users/${bot}" --jq .id)"
+          git config user.name "${bot}"
+          git config user.email "${bot_id}+${bot}@users.noreply.github.com"
+          git switch -c "${BRANCH}"
+          git add -A
+          git commit -s -q -m "chore: spec and fixtures from sdk-effect ${TAG}"
+          # The branch belongs to this workflow; a rerun replaces it.
+          git push --force origin "HEAD:refs/heads/${BRANCH}"
+
+          body="$(cat <<EOF
+          Copies \`openapi/v1.json\` and the conformance fixtures from the [sdk-effect ${TAG} release](${RELEASE_URL}), unchanged. CI runs the fixture tests against them.
+
+          Opened by the sdk-effect \`Clients\` workflow ([run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})). Merge when CI is green; this repo releases on its own schedule. A red run means the client needs work for this contract: push fixes to this branch.
+          EOF
+          )"
+          if [ "${PRERELEASE}" = "true" ]; then
+            body="${body}"$'\n\n'"${TAG} is a prerelease: this draft tests the pipeline. Close it, do not merge."
+            draft="--draft"
+          else
+            draft=""
+          fi
+          existing="$(gh pr list -R "${REPO}" --head "${BRANCH}" --state open --json url --jq '.[0].url')"
+          if [ -n "${existing}" ]; then
+            gh pr edit "${existing}" --body "${body}"
+            echo "::notice::updated ${existing}"
+          else
+            url="$(gh pr create -R "${REPO}" --base main --head "${BRANCH}" ${draft} \
+              --title "chore: spec and fixtures from sdk-effect ${TAG}" --body "${body}")"
+            echo "::notice::opened ${url}"
+          fi

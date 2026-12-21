@@ -33,6 +33,11 @@ bodies encoded through the contract. Both ship in the npm package and as
 release assets. `pnpm contract` writes them and `pnpm contract:check` fails
 when they are stale.
 
+After a release attaches them, the `Clients` workflow opens a PR in `sdk-ts`,
+`sdk-go` and `docs` that copies them, so each client's CI runs the fixtures.
+Each client merges and releases on its own schedule. A prerelease skips npm
+and opens draft PRs, to test the path.
+
 ## Compatibility
 
 The spec has its own semver, starting at `1.0.0`. Changes inside `v1` are
