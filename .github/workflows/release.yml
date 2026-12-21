@@ -63,6 +63,7 @@ jobs:
       - run: pnpm lint:ci
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm contract:check
       - run: pnpm build
 
       - name: Publish
@@ -77,3 +78,23 @@ jobs:
           else
             npm publish --ignore-scripts --provenance --access public
           fi
+
+  assets:
+    name: assets
+    needs: publish
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # Clients (sdk-ts, sdk-go, docs) vendor the spec and fixtures from here.
+      - name: Attach the spec and fixtures to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          tar -czf contract.tar.gz openapi/v1.json fixtures
+          gh release upload "${TAG}" openapi/v1.json contract.tar.gz --clobber

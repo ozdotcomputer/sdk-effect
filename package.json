@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.schemastore.org/package.json",
   "name": "@ozdotcomputer/sdk-effect",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Effect HttpApi definitions for the Oz /v1 wire. Generates the OpenAPI spec and conformance fixtures.",
   "license": "Apache-2.0",
   "repository": {
@@ -20,6 +20,8 @@
   },
   "files": [
     "dist",
+    "openapi",
+    "fixtures",
     "NOTICE"
   ],
   "publishConfig": {
@@ -28,7 +30,9 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "contract": "node scripts/contract.ts",
+    "contract:check": "node scripts/contract.ts --check",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm contract:check",
     "lint": "biome check .",
     "lint:ci": "biome ci . --diagnostic-level=error",
     "lint:fix": "biome check --write .",
@@ -38,13 +42,13 @@
     "typecheck": "tsc -p tsconfig.test.json"
   },
   "peerDependencies": {
-    "effect": "4.2.0"
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@effect/tsgo": "0.76.0",
     "@types/node": "26.6.11",
-    "effect": "4.2.0",
+    "effect": "4.2.1",
     "typescript": "7.0.2"
   },
   "packageManager": "pnpm@11.21.0",
