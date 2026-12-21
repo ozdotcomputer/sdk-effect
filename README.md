@@ -1,9 +1,8 @@
 # sdk-effect
 
-Effect `HttpApi` definitions for the Oz `/v1` wire. The contract moves here
-piece by piece. Once it has, this package generates the OpenAPI spec and the
-conformance fixtures that the other official clients (`sdk-ts`, `sdk-go`)
-test against.
+Effect `HttpApi` definitions for the Oz `/v1` wire. This package generates
+the OpenAPI spec and the conformance fixtures that the other official clients
+(`sdk-ts`, `sdk-go`) test against.
 
 ```sh
 pnpm add @ozdotcomputer/sdk-effect effect
@@ -11,6 +10,12 @@ pnpm add @ozdotcomputer/sdk-effect effect
 
 ## What is here
 
+- `DeviceV1Group`: device ingest. `POST /v1/audio` (multipart audio plus
+  `meta`), `POST /v1/transcripts` (turns transcribed by the sender),
+  `PUT /v1/device/heartbeat` and `GET /v1/device/config`.
+- `DeviceBearerAuth` and `DevicePrincipal`: the device token rides as
+  `Authorization: Bearer`. The runtime behind the URL owns the device, so no
+  runtime id is on the wire.
 - `/v1` errors: every error is RFC 9457 `application/problem+json` with a
   stable `type` and `code`. Clients branch on `code`, never on `title` or
   `detail`.
@@ -19,8 +24,14 @@ pnpm add @ozdotcomputer/sdk-effect effect
 - `Deprecation` and `deprecationHeaders`: `Deprecation` (RFC 9745), `Sunset`
   (RFC 8594) and `Link` headers for deprecated endpoints.
 
-Device ingest endpoints, MCP types, the OpenAPI document and the fixtures are
-added as each one is ready.
+MCP types are added when the MCP is documented.
+
+## Spec and fixtures
+
+`openapi/v1.json` is the OpenAPI document and `fixtures/` holds conformance
+bodies encoded through the contract. Both ship in the npm package and as
+release assets. `pnpm contract` writes them and `pnpm contract:check` fails
+when they are stale.
 
 ## Compatibility
 
