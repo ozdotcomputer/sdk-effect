@@ -89,6 +89,12 @@ export const v1ContractFixtures = (): Readonly<Record<string, unknown>> => ({
 });
 
 /**
+ * Semver of the `/v1` spec. It is versioned on its own: additive changes
+ * bump the minor, fixes the patch. Breaking changes go to `/v2`.
+ */
+const V1_SPEC_VERSION = "1.0.0";
+
+/**
  * The `/v1` OpenAPI document. Component schemas are sorted by name. The empty
  * top-level `security` and the bare group `tags` are left out: every operation
  * carries its own security, and the tags hold nothing but group names.
@@ -103,5 +109,10 @@ export const v1OpenApi = (): Pick<
   const schemas = Object.fromEntries(
     Object.entries(components.schemas).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   );
-  return { openapi, info, paths, components: { ...components, schemas } };
+  return {
+    openapi,
+    info: { ...info, title: "Oz /v1 device API", version: V1_SPEC_VERSION },
+    paths,
+    components: { ...components, schemas },
+  };
 };
