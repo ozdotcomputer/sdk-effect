@@ -110,6 +110,8 @@ jobs:
   clients:
     name: clients
     needs: assets
+    # publish is skipped on a prerelease; without this, GitHub skips every job after it.
+    if: ${{ !cancelled() && needs.assets.result == 'success' }}
     uses: ./.github/workflows/clients.yml
     permissions:
       contents: read
