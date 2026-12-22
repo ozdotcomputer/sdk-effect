@@ -75,7 +75,7 @@ jobs:
           token: ${{ steps.app.outputs.token }}
           path: client
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         if: matrix.repo == 'sdk-ts'
         with:
           version: 11.21.0
