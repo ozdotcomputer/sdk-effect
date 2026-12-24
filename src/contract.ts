@@ -27,6 +27,10 @@ export const v1ContractFixtures = (): Readonly<Record<string, unknown>> => ({
     content_sha256: "0".repeat(64),
     device_ref: "20261208_091630_00007",
     duration_ms: 89_750,
+    session: {
+      id: "00000000-0000-7000-8000-0000000000d0",
+      started_at: "2026-12-08T09:14:58.5-03:00",
+    },
     stream: "focused_a",
   }),
   "audio-uploaded": Schema.encodeSync(AudioUploaded)({
@@ -92,7 +96,7 @@ export const v1ContractFixtures = (): Readonly<Record<string, unknown>> => ({
  * Semver of the `/v1` spec. It is versioned on its own: additive changes
  * bump the minor, fixes the patch. Breaking changes go to `/v2`.
  */
-const V1_SPEC_VERSION = "1.0.0";
+const V1_SPEC_VERSION = "1.1.0";
 
 /**
  * The `/v1` OpenAPI document. Component schemas are sorted by name. The empty

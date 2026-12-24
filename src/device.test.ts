@@ -4,6 +4,7 @@ import { Schema } from "effect";
 import { v1ContractFixtures, v1OpenApi } from "./contract.ts";
 import {
   AudioMeta,
+  AudioSession,
   AudioUploaded,
   ConflictProblem,
   TranscriptsAccepted,
@@ -48,5 +49,16 @@ describe("/v1 device contract", () => {
     for (const [name, schema] of Object.entries(schemas)) {
       assert.doesNotThrow(() => Schema.decodeUnknownSync(schema)(fixtures[name]), name);
     }
+  });
+
+  it("checks the audio meta session", () => {
+    const decode = Schema.decodeUnknownSync(AudioSession);
+    const startedAt = "2026-12-08T12:14:58Z";
+    assert.doesNotThrow(() => decode({ id: "s1", started_at: startedAt }));
+    assert.doesNotThrow(() => decode({ id: "s1", started_at: "2026-12-08T09:14:58.5-03:00" }));
+    assert.throws(() => decode({ id: "", started_at: startedAt }));
+    assert.throws(() => decode({ id: "x".repeat(129), started_at: startedAt }));
+    assert.throws(() => decode({ id: "s1", started_at: "2026-12-08T09:14:58" }));
+    assert.throws(() => decode({ id: "s1", started_at: "2026-13-40T09:14:58Z" }));
   });
 });

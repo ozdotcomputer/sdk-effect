@@ -28,6 +28,28 @@ export const CaptureStart = Schema.Union([
   identifier: "CaptureStart",
 });
 
+/**
+ * A client capture session that lines up one device's streams (for example
+ * `mic` and `system` from Desktop). `started_at` is RFC 3339 with an offset or `Z`.
+ */
+export const AudioSession = Schema.Struct({
+  id: Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(128)),
+  started_at: Schema.String.check(
+    Schema.isPattern(
+      /^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/u,
+      {
+        expected: "an RFC 3339 instant with an offset or Z",
+      },
+    ),
+    Schema.makeFilter((at: string) => Number.isFinite(Date.parse(at)), {
+      expected: "a real date and time",
+    }),
+  ),
+}).annotate({
+  description: "Client capture session shared by a device's streams",
+  identifier: "AudioSession",
+});
+
 /** `meta` part of `POST /v1/audio`. The runtime mints the chunk id. */
 export const AudioMeta = Schema.Struct({
   // Lowercase hex SHA-256 of the `audio` part.
@@ -41,6 +63,8 @@ export const AudioMeta = Schema.Struct({
   stream: Schema.optionalKey(Schema.String),
   // The device's own file name, for support only. Never a key.
   device_ref: Schema.optionalKey(Schema.String),
+  // The capture session this chunk belongs to. A session another device holds is a 409.
+  session: Schema.optionalKey(AudioSession),
 }).annotate({
   description: "Audio chunk metadata",
   identifier: "AudioMeta",
