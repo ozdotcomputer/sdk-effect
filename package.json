@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.schemastore.org/package.json",
   "name": "@ozdotcomputer/sdk-effect",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Effect HttpApi definitions for the Oz /v1 wire. Generates the OpenAPI spec and conformance fixtures.",
   "license": "Apache-2.0",
   "repository": {

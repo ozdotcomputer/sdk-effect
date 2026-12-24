@@ -11,6 +11,7 @@ export { DevicePrincipal } from "./DevicePrincipal.ts";
 export {
   AUDIO_MAX_BYTES,
   AudioMeta,
+  AudioSession,
   AudioUploaded,
   CAPTURE_WINDOWS,
   CaptureStart,
